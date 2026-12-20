@@ -1,0 +1,74 @@
+# diode-preflight archive-structure policy
+#
+# IMPORTANT: the numeric thresholds below are ADVISORY DEFAULTS, not official AWS
+# Diode limits. No archive directory-depth / entry-count / nesting limit is
+# published in the Diode SDK, its PDF guides, the manifest XSDs, or the Software
+# Artifacts Risk Acceptance Agreement. These values exist only so the preflight can
+# surface unusually deep or large packages as WARNINGS.
+#
+# When your program provides the real numbers (CDS guard config, onboarding package,
+# or ISSM guidance), replace these and run `diode-preflight ... --strict` to turn the
+# advisory WARNs into hard FAILs.
+
+archive:
+  # Maximum directory nesting depth inside the package archive.
+  # Depth 0 = files at the archive root. ADVISORY.
+  max_directory_depth: 10
+
+  # Maximum number of entries (files + directories) in the archive. ADVISORY.
+  max_entry_count: 100000
+
+  # Maximum total uncompressed size, in bytes. ADVISORY.
+  # Default 50 GiB.
+  max_uncompressed_bytes: 53687091200
+
+  # Largest single uncompressed entry, in bytes. ADVISORY.
+  # Default 10 GiB.
+  max_single_entry_bytes: 10737418240
+
+  # Guard against zip-bomb style compression ratios (uncompressed / compressed).
+  # ADVISORY.
+  max_compression_ratio: 1000
+
+  # How to treat archives nested inside the package (e.g. an ECR image zip whose
+  # layers are themselves tar files). Options:
+  #   report  - detect and report nesting, measure depth both with and without
+  #             recursing into nested archives (default; most informative)
+  #   leaf    - treat each nested archive as a single leaf entry
+  #   recurse - recurse into nested archives and apply limits to the combined tree
+  nested_archive_policy: report
+
+  # Maximum levels of archive-in-archive nesting before WARN. ADVISORY.
+  max_archive_nesting: 3
+
+  # File extensions that are expected/allowed in a package. Empty list = allow all.
+  # When non-empty, entries with other extensions are reported (WARN), never FAIL
+  # unless --strict. ADVISORY.
+  allowed_extensions: []
+
+  # Extensions to actively flag for reviewer attention (reported as WARN). These are
+  # not blocked — the whole point of Software Artifacts is that CDS filtering cannot
+  # inspect them — they are surfaced so a human applies judgement.
+  flag_extensions:
+    - .exe
+    - .dll
+    - .so
+    - .dylib
+    - .bin
+    - .sh
+    - .ps1
+    - .bat
+
+# Region rules ARE documented (Diode API reference + Risk Acceptance doc) and are
+# enforced as hard checks, not advisory.
+regions:
+  # Low-side (source) regions Diode can read source objects from.
+  allowed_source_regions:
+    - us-east-1
+    - us-west-1
+    - us-gov-west-1
+    - us-isob-east-1
+  # High-side (destination) regions.
+  allowed_destination_regions:
+    - us-isob-east-1
+    - us-iso-east-1

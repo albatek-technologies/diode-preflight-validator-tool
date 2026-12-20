@@ -1,0 +1,46 @@
+# diode-preflight — slim image (no ClamAV).
+#
+# This variant OMITS ClamAV, so it does NOT carry ClamAV's OS dependencies
+# (libxml2, libmspack) and scans clean of their CVEs. The tool's own XML handling
+# uses the libxml2 that lxml bundles inside its wheel, so no system libxml2 is needed.
+#
+# Trade-off: `--scan-with-clamav` does NOT work in this image (no clamscan). Provide a
+# virus-scan entry another way (e.g. scan on the host and pass --virus-scan), or use
+# the full image (Dockerfile) when you need in-container scanning.
+
+FROM python:3.12-slim AS builder
+
+# Build deps for compiling lxml/cryptography wheels (removed from the final image via
+# the multi-stage copy). apt-get upgrade pulls the latest security-patched packages.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends gcc libxml2-dev libxslt1-dev \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY pyproject.toml README.md ./
+COPY src ./src
+RUN pip install --no-cache-dir --prefix=/install ".[crypto]"
+
+# ---------------------------------------------------------------------------
+# Final image: Python runtime only, no ClamAV, no dev/system XML libraries.
+# ---------------------------------------------------------------------------
+FROM python:3.12-slim
+
+# Apply available security patches, then slim down. No ClamAV, no libxml2/libxslt
+# system packages — the application relies on the libxml2 bundled in the lxml wheel.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /install /usr/local
+
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+WORKDIR /work
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["--help"]

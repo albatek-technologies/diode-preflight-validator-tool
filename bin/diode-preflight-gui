@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Launcher for the diode-preflight Tkinter GUI.
+#
+#     ./bin/diode-preflight-gui
+#
+# Tkinter must be available in the Python that runs the GUI. Some Python builds omit
+# Tk (e.g. certain very-new Homebrew builds). This launcher therefore prefers a
+# dedicated Tk-capable venv (.venv-gui) and creates it on first run using the first
+# interpreter it finds that has tkinter.
+
+set -euo pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+    DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+    SOURCE="$(readlink "$SOURCE")"
+    [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+BIN_DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+PROJECT_DIR="$(cd -P "$BIN_DIR/.." >/dev/null 2>&1 && pwd)"
+
+GUI_VENV="$PROJECT_DIR/.venv-gui"
+GUI_BIN="$GUI_VENV/bin/diode-preflight-gui"
+
+# 1) Dedicated GUI venv already set up.
+if [ -x "$GUI_BIN" ]; then
+    exec "$GUI_BIN" "$@"
+fi
+
+# 2) If the project's main .venv happens to have Tk, just use it.
+MAIN_VENV_PY="$PROJECT_DIR/.venv/bin/python"
+if [ -x "$MAIN_VENV_PY" ] && "$MAIN_VENV_PY" -c "import tkinter" >/dev/null 2>&1; then
+    exec "$MAIN_VENV_PY" -m diode_preflight.gui "$@"
+fi
+
+# 3) Build a Tk-capable GUI venv from the first interpreter that has tkinter.
+echo "diode-preflight-gui: setting up a Tk-capable virtualenv (first run)..." >&2
+TK_PY=""
+for cand in \
+    python3.13 python3.12 python3.11 \
+    /opt/homebrew/opt/python@3.13/bin/python3.13 \
+    /opt/homebrew/opt/python@3.12/bin/python3.12 \
+    /usr/bin/python3 python3; do
+    if command -v "$cand" >/dev/null 2>&1 && "$cand" -c "import tkinter" >/dev/null 2>&1; then
+        TK_PY="$cand"
+        break
+    fi
+done
+
+if [ -z "$TK_PY" ]; then
+    cat >&2 <<'EOF'
+diode-preflight-gui: no Python with Tkinter was found.
+Install Tk support, e.g.:
+  macOS (Homebrew):  brew install python-tk@3.13
+  Debian/Ubuntu:     sudo apt-get install python3-tk
+Then re-run this launcher.
+EOF
+    exit 1
+fi
+
+echo "diode-preflight-gui: using $TK_PY (has tkinter)" >&2
+"$TK_PY" -m venv "$GUI_VENV"
+"$GUI_VENV/bin/pip" install --quiet --upgrade pip
+"$GUI_VENV/bin/pip" install --quiet -e "$PROJECT_DIR[crypto]"
+exec "$GUI_BIN" "$@"

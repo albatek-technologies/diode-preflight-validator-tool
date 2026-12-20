@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:us:gov:ic:tdf"
+           xmlns:cdsm="urn:us:gov:ic:cdsmanifest"
+           targetNamespace="urn:us:gov:ic:tdf"
+           elementFormDefault="qualified"
+           attributeFormDefault="qualified"
+           version="202005">
+   <xsd:import xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+               namespace="urn:us:gov:ic:cdsmanifest"
+               schemaLocation="cdsmanifest.xsd"/>
+   <xs:element name="TrustedDataObject" type="TdoType"/>
+   <xs:attribute name="version">
+      <xs:simpleType>
+         <xs:restriction base="xs:string">
+            <xs:pattern value="[0-9]{6}(\.[0-9]{6})?(\-.{1,23})?"/>
+         </xs:restriction>
+      </xs:simpleType>
+   </xs:attribute>
+   <xs:attribute name="mediaType" type="MediaTypeType"/>
+   <xsd:attribute xmlns:xsd="http://www.w3.org/2001/XMLSchema" name="id">
+      <xsd:simpleType>
+         <xsd:restriction base="xsd:ID">
+            <xsd:maxLength value="50"/>
+         </xsd:restriction>
+      </xsd:simpleType>
+   </xsd:attribute>
+   <xsd:attribute xmlns:xsd="http://www.w3.org/2001/XMLSchema" name="idRef">
+      <xsd:simpleType>
+         <xsd:restriction base="xsd:IDREF">
+            <xsd:maxLength value="50"/>
+         </xsd:restriction>
+      </xsd:simpleType>
+   </xsd:attribute>
+   <xs:attribute name="scope">
+      <xs:simpleType>
+         <xs:restriction base="xs:string">
+            <xs:enumeration value="TDO"/>
+            <xs:enumeration value="PAYL"/>
+         </xs:restriction>
+      </xs:simpleType>
+   </xs:attribute>
+   <xs:attribute name="includesStatementMetadata" type="xs:boolean"/>
+   <xsd:attribute xmlns:xsd="http://www.w3.org/2001/XMLSchema" name="normalizationMethod">
+      <xsd:simpleType>
+         <xsd:restriction base="xsd:anyURI">
+            <xsd:enumeration value="http://www.w3.org/2006/12/xml-c14n11"/>
+         </xsd:restriction>
+      </xsd:simpleType>
+   </xsd:attribute>
+   <xs:complexType name="TdoType">
+      <xs:sequence>
+         <xs:group ref="AssertionGroup"/>
+         <xs:group ref="PayloadGroup"/>
+      </xs:sequence>
+      <xs:attribute ref="version"/>
+      <xs:attribute ref="id" use="optional"/>
+   </xs:complexType>
+   <xs:group name="AssertionGroup">
+      <xs:sequence>
+         <xs:element name="Assertion" type="AssertionType" minOccurs="0"/>
+      </xs:sequence>
+   </xs:group>
+   <xs:group name="BindingGroup">
+      <xs:choice>
+         <xs:element name="Binding" type="BindingType" maxOccurs="5"/>
+      </xs:choice>
+   </xs:group>
+   <xs:group name="PayloadGroup">
+      <xs:choice>
+         <xs:element name="ReferenceValuePayload">
+            <xs:complexType>
+               <xs:complexContent>
+                  <xs:extension base="ReferenceValueType">
+                     <xs:attribute ref="id"/>
+                  </xs:extension>
+               </xs:complexContent>
+            </xs:complexType>
+         </xs:element>
+      </xs:choice>
+   </xs:group>
+   <xs:group name="StatementGroup">
+      <xs:choice>
+         <xs:element name="StructuredStatement" type="StructuredValueType"/>
+      </xs:choice>
+   </xs:group>
+   <xs:complexType name="AssertionType">
+      <xs:sequence>
+         <xs:group ref="StatementGroup"/>
+         <xs:group ref="BindingGroup" minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute ref="scope" use="required"/>
+      <xs:attribute ref="id" use="optional"/>
+   </xs:complexType>
+   <xs:complexType name="ReferenceValueType">
+      <xsd:attribute xmlns:xsd="http://www.w3.org/2001/XMLSchema" name="uri" use="required">
+         <xsd:simpleType>
+            <xsd:restriction base="xsd:anyURI">
+               <xsd:maxLength value="1024"/>
+            </xsd:restriction>
+         </xsd:simpleType>
+      </xsd:attribute>
+      <xs:attribute ref="mediaType" use="optional"/>
+   </xs:complexType>
+   <xs:complexType name="StructuredValueType">
+      <xs:sequence>
+         <xsd:element xmlns:xsd="http://www.w3.org/2001/XMLSchema" ref="cdsm:CdsManifestAssertion"/>
+      </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name="BindingType">
+      <xs:sequence>
+         <xs:choice>
+            <xs:element name="Signer">
+               <xs:complexType>
+                  <xsd:attribute xmlns:xsd="http://www.w3.org/2001/XMLSchema" name="subject" use="required">
+                     <xsd:simpleType>
+                        <xsd:restriction base="xsd:string">
+                           <xsd:minLength value="1"/>
+                           <xsd:maxLength value="50"/>
+                           <xsd:pattern value="([a-zA-Z0-9i\*\.\s=_-])*"/>
+                        </xsd:restriction>
+                     </xsd:simpleType>
+                  </xsd:attribute>
+                  <xsd:attribute xmlns:xsd="http://www.w3.org/2001/XMLSchema" name="issuer" use="required">
+                     <xsd:simpleType>
+                        <xsd:restriction base="xsd:string">
+                           <xsd:minLength value="1"/>
+                           <xsd:maxLength value="50"/>
+                           <xsd:pattern value="([a-zA-Z0-9\.\s=_-])*"/>
+                        </xsd:restriction>
+                     </xsd:simpleType>
+                  </xsd:attribute>
+               </xs:complexType>
+            </xs:element>
+         </xs:choice>
+         <xs:element name="SignatureValue" type="SignatureValueType"/>
+      </xs:sequence>
+   </xs:complexType>
+   <xs:complexType name="SignatureValueType">
+      <xs:simpleContent>
+         <xs:extension base="xs:base64Binary">
+            <xsd:attribute xmlns:xsd="http://www.w3.org/2001/XMLSchema" name="signatureAlgorithm"
+                           use="required">
+               <xsd:simpleType>
+                  <xsd:restriction base="xsd:string">
+                     <xsd:enumeration value="SHA256withRSA"/>
+                     <xsd:enumeration value="SHA384withRSA"/>
+                     <xsd:enumeration value="SHA512withRSA"/>
+                     <xsd:enumeration value="SHA256withECDSA"/>
+                     <xsd:enumeration value="SHA384withECDSA"/>
+                     <xsd:enumeration value="SHA512withECDSA"/>
+                  </xsd:restriction>
+               </xsd:simpleType>
+            </xsd:attribute>
+            <xs:attribute ref="normalizationMethod" use="required"/>
+            <xs:attribute ref="includesStatementMetadata" use="optional"/>
+         </xs:extension>
+      </xs:simpleContent>
+   </xs:complexType>
+   <xs:simpleType name="MediaTypeType">
+      <xsd:restriction xmlns:xsd="http://www.w3.org/2001/XMLSchema" base="xs:string">
+         <xsd:maxLength value="256"/>
+         <xsd:pattern value="[a-zA-Z]*/[a-zA-Z+-.]*"/>
+      </xsd:restriction>
+   </xs:simpleType>
+</xs:schema>

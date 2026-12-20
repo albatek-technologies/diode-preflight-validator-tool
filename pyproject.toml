@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diode-preflight"
+version = "0.1.0"
+description = "Preflight validator for AWS Diode Software Artifacts transfers. Checks a package and its CDS manifest before CreateTransfer."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "lxml>=4.9",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+crypto = ["cryptography>=41.0"]
+
+[project.scripts]
+diode-preflight = "diode_preflight.cli:main"
+diode-preflight-gui = "diode_preflight.gui:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+diode_preflight = ["xsd/*.xsd"]

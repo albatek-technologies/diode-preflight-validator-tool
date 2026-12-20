@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Portable launcher for diode-preflight.
+#
+# Run the tool from anywhere without activating a virtualenv:
+#     /path/to/repo/bin/diode-preflight check --manifest m.xml --package p.zip
+# or put this bin/ dir on your PATH, or symlink this file into ~/bin or /usr/local/bin:
+#     ln -s "$(pwd)/bin/diode-preflight" /usr/local/bin/diode-preflight
+#
+# Resolution order:
+#   1. the project's ./.venv (created on first run if missing)
+#   2. an already-installed `diode-preflight` on PATH
+#   3. `python3 -m diode_preflight` from the project sources
+
+set -euo pipefail
+
+# Resolve this script's real location (follow symlinks) so it works from anywhere
+# and when symlinked onto PATH.
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+    DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+    SOURCE="$(readlink "$SOURCE")"
+    [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+BIN_DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+PROJECT_DIR="$(cd -P "$BIN_DIR/.." >/dev/null 2>&1 && pwd)"
+
+VENV="$PROJECT_DIR/.venv"
+VENV_BIN="$VENV/bin/diode-preflight"
+
+# 1) Use the project venv if the tool is installed there.
+if [ -x "$VENV_BIN" ]; then
+    exec "$VENV_BIN" "$@"
+fi
+
+# 1b) Create the venv and install the tool on first run, then use it.
+if [ ! -d "$VENV" ]; then
+    echo "diode-preflight: setting up virtualenv at $VENV (first run)..." >&2
+    python3 -m venv "$VENV"
+    "$VENV/bin/pip" install --quiet --upgrade pip
+    "$VENV/bin/pip" install --quiet -e "$PROJECT_DIR[crypto]"
+fi
+if [ -x "$VENV_BIN" ]; then
+    exec "$VENV_BIN" "$@"
+fi
+
+# 2) Fall back to an installed console script on PATH.
+if command -v diode-preflight >/dev/null 2>&1; then
+    exec diode-preflight "$@"
+fi
+
+# 3) Last resort: run the module from the project sources.
+exec python3 -c "import sys; sys.path.insert(0, '$PROJECT_DIR/src'); from diode_preflight.cli import main; sys.exit(main())" "$@"
